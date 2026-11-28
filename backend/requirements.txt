@@ -8,3 +8,4 @@ flasgger==0.9.7.1
 python-dotenv==1.0.1
 psycopg2-binary==2.9.9
 gunicorn==22.0.0
+concurrent-log-handler==0.9.25

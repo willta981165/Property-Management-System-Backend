@@ -49,7 +49,7 @@ backend/
 │   │   ├── resident_repair.py
 │   │   └── resident_parcel.py    # ✅ 已完成
 │   └── utils/
-│       ├── decorators.py         # admin_required decorator
+│       ├──          # admin_required decorator
 │       └── logger.py             # app_logger
 ├── docs/
 │   └── parcel-spec.md            # ✅ 已完成
