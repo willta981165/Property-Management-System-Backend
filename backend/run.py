@@ -20,6 +20,7 @@ from app.models.qr_action_token import QrActionToken
 from app.models.qr_verification import QrVerification
 from app.models.booking_checkin_log import BookingCheckinLog
 from app.models.parcel import Parcel
+from app.models.visitor import Visitor
 
 app = create_app()
 

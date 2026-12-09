@@ -34,7 +34,8 @@ backend/
 │   │   ├── qr_verification.py
 │   │   ├── repair_ticket.py
 │   │   ├── repair_category.py
-│   │   └── parcel.py             # ✅ 已完成
+│   │   ├── parcel.py             # ✅ 已完成
+│   │   └── visitor.py            # 🔧 開發中
 │   ├── routes/
 │   │   ├── auth.py
 │   │   ├── org.py
@@ -44,15 +45,20 @@ backend/
 │   │   ├── admin_qr.py
 │   │   ├── admin_repair.py
 │   │   ├── admin_parcel.py       # ✅ 已完成
+│   │   ├── admin_visitor.py      # 🔧 開發中
 │   │   ├── resident_booking.py
 │   │   ├── resident_qr.py
 │   │   ├── resident_repair.py
-│   │   └── resident_parcel.py    # ✅ 已完成
+│   │   ├── resident_parcel.py    # ✅ 已完成
+│   │   └── resident_visitor.py   # 🔧 開發中
 │   └── utils/
 │       ├──          # admin_required decorator
 │       └── logger.py             # app_logger
 ├── docs/
-│   └── parcel-spec.md            # ✅ 已完成
+│   ├── parcel-spec.md            # ✅ 已完成
+│   └── visitor-spec.md           # 🔧 開發中
+├── specs/
+│   └── visitor.md                # 🔧 開發中
 ├── migrations/                   # Flask-Migrate 遷移檔
 ├── nginx/                        # Nginx 設定
 ├── Dockerfile
@@ -154,9 +160,79 @@ backend/
 - 支援置頂（is_pinned）、已讀狀態追蹤（per-resident read log）
 - 預計新增：`app/models/announcement.py`、`app/models/announcement_read.py`、`app/routes/admin_announcement.py`、`app/routes/resident_announcement.py`
 
-### 🔲 訪客門禁（Visitor Access）
-- 住戶邀請訪客、產生臨時通行 QR
-- 管理員查閱訪客紀錄
+### 🔧 訪客到訪管理（Visitor）— 開發中
+
+**Spec：** `specs/visitor.md`  
+**檔案：** `app/models/visitor.py`、`app/routes/admin_visitor.py`、`app/routes/resident_visitor.py`
+
+#### 核心流程（狀態機）
+
+```
+registered（已登記）
+    ↓ 系統自動推播通知住戶
+notified（已通知）       ← 警衛 list 顯示「待審核 Pending」，無按鈕
+    ↓ 住戶點允許            ↓ 住戶點拒絕
+approved（已允許）        denied（已拒絕）
+    ↓ 警衛點「允許進入 Allow In」
+inside（已報到）          ← 警衛 list 顯示「已報到 Inside」+「登記離場」按鈕
+    ↓ 警衛點「登記離場 Check Out」
+departed（已離場）
+```
+
+#### Visitor Model 欄位
+
+| 欄位 | 說明 |
+|-----|------|
+| `visitor_name` | 訪客姓名 |
+| `visitor_phone` | 訪客電話 |
+| `reason` | 來訪事由（Family Visit 等） |
+| `notes` | 備註（可空） |
+| `status` | Enum：registered / notified / approved / denied / inside / departed |
+| `registered_by_id` | FK → admins.id（登記的警衛/管理員） |
+| `resident_id` | FK → residents.id（被通知的住戶） |
+| `registered_at` | 警衛登記時間 |
+| `notified_at` | 推播發出時間 |
+| `responded_at` | 住戶允許/拒絕時間 |
+| `arrived_at` | 警衛點允許進入時間 |
+| `departed_at` | 警衛點登記離場時間 |
+
+#### 警衛/管理員 Routes（prefix: `/admin/visitors`）
+
+| Method | Path | 說明 |
+|--------|------|------|
+| `GET` | `/today` | 今日訪客列表（支援 status 篩選） |
+| `POST` | `/` | 登記新訪客（觸發推播） |
+| `GET` | `/<id>` | 訪客詳情 + Status Timeline |
+| `PUT` | `/<id>/allow-in` | 允許進入（approved → inside） |
+| `PUT` | `/<id>/checkout` | 登記離場（inside → departed） |
+| `POST` | `/<id>/resend-notification` | 重送推播給住戶 |
+
+#### 住戶 Routes（prefix: `/resident/visitors`）
+
+| Method | Path | 說明 |
+|--------|------|------|
+| `GET` | `/today` | 到訪記錄（registered_at 為今天） |
+| `GET` | `/history` | 歷史記錄（registered_at 為今天以前） |
+| `GET` | `/<id>` | 訪客詳情 |
+| `PUT` | `/<id>/approve` | 允許訪客（notified → approved） |
+| `PUT` | `/<id>/deny` | 拒絕訪客（notified → denied） |
+
+#### 住戶「我的訪客」分頁邏輯
+
+| Tab | 顯示內容 |
+|-----|---------|
+| 到訪記錄 Upcoming | `registered_at` 為**今天**（午夜切分） |
+| 歷史記錄 History | `registered_at` 為**今天以前** |
+
+#### 警衛 List 顯示邏輯
+
+| 後端 status | 警衛 list 標籤 | 顯示按鈕 |
+|------------|--------------|---------|
+| `registered` / `notified` | 待審核 Pending | 無 |
+| `approved` | 待審核 Pending | **允許進入 Allow In** |
+| `inside` | 已報到 Inside | **登記離場 Check Out** |
+| `denied` | 已拒絕 Denied | 無 |
+| `departed` | 已離場 Departed | 無 |
 
 ### 🔲 費用管理（Billing）
 - 管理費、停車費帳單
@@ -275,7 +351,19 @@ app_logger.warning(f"[MODULE] Warning | reason=xxx")
 
 ---
 
-## 下一個功能：公告系統（Announcement / 布告欄）
+## 當前功能：訪客到訪管理（Visitor）
+
+**開發流程：**
+1. **Task 1** — 建立 `specs/visitor.md` + `app/models/visitor.py` + migration
+2. **Task 2** — 建立 `app/routes/admin_visitor.py`（警衛/管理員端）
+3. **Task 3** — 建立 `app/routes/resident_visitor.py`（住戶端）
+4. **Task 4** — 補 `tests/test_visitor.py` + 在 `app/__init__.py` 註冊兩個 blueprint
+
+**設計細節參見：** 本文件「待開發功能 → 訪客到訪管理」區塊
+
+---
+
+## 下一個功能（待訪客完成後）：公告系統（Announcement / 布告欄）
 
 **開發前置流程：**
 1. **Planner Agent** 讀取 UIUX 圖 → 產出 `docs/announcement-spec.md`
