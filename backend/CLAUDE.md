@@ -298,11 +298,19 @@ return jsonify({'message': '成功說明', 'data': ...}), 2xx
 - **禁止使用 `datetime.utcnow()`（已棄用）**
 
 ### 8. Migration
-新增或修改 Model 後執行：
+**只有改到資料庫結構才需要跑**（新增 model、新增/刪除欄位、改 Enum）。
+
 ```bash
-flask db migrate -m "描述"
-flask db upgrade
+# 本地跑，產生 migration 檔
+flask --app run db migrate -m "add xxx table"
 ```
+
+產生後**必須人工檢查** `migrations/versions/` 最新檔案：
+- ✅ 保留：你這次真正新增的 table / column 操作
+- ❌ 刪除：alembic 誤偵測到的舊 table 雜訊（本地 SQLite 和 EC2 PostgreSQL 不同步造成）
+
+確認無誤後 commit migration 檔，push 到 GitHub。  
+EC2 deploy 時 `flask db upgrade` 會**自動套用**，不需要手動進 EC2。
 
 ### 9. 日誌規範
 ```python
@@ -332,6 +340,128 @@ app_logger.warning(f"[MODULE] Warning | reason=xxx")
 | 容器 | Docker + Docker Compose |
 | 反向代理 | Nginx |
 | WSGI | Gunicorn |
+
+---
+
+## 新功能開發 SOP
+
+### 完整流程
+
+```
+1. 確認需求（UIUX 圖 + 邏輯確認）
+        ↓
+2. 寫 Spec（specs/{feature}.md）
+        ↓
+3. 建 Model（app/models/{feature}.py）+ 註冊到 run.py
+        ↓
+4. 建 Routes（app/routes/admin_{feature}.py + resident_{feature}.py）
+        ↓
+5. 註冊 Blueprint（app/__init__.py）
+        ↓
+6. 跑 Migration（本地）
+        ↓
+7. Commit + Push → EC2 自動 Deploy
+```
+
+---
+
+### Step 2 — Spec 格式（specs/{feature}.md）
+
+```markdown
+## Requirement: 動作描述
+`METHOD /api/路徑`（需 admin/resident JWT）
+- 必填：欄位列表
+- 成功 → 狀態碼，說明
+
+## Invariant: 規則名稱
+- 不可違反的業務規則
+```
+
+---
+
+### Step 3 — Model 建立 checklist
+
+- [ ] 放在 `app/models/{feature}.py`
+- [ ] 包含標準欄位：`id`, `organization_id`, `created_at`, `updated_at`
+- [ ] Enum 用 `python enum.Enum`，欄位用 `db.Enum(MyEnum)`
+- [ ] 時間欄位用 `DateTime(timezone=True)` + `lambda: datetime.now(timezone.utc)`
+- [ ] 實作 `to_dict()`，所有時間用 `.isoformat()`，Enum 用 `.value`
+- [ ] 在 `run.py` 加 import（讓 `init-db` 能發現此 model）
+
+---
+
+### Step 6 — Migration 流程
+
+```bash
+# 本地執行
+flask --app run db migrate -m "add {feature} table"
+```
+
+**跑完必做：** 打開 `migrations/versions/` 最新的 `.py` 檔，刪掉 alembic 誤加的雜訊。
+
+只保留這次真正新增的部分（例如 `op.create_table('xxx', ...)`），刪掉其他 alter_column / drop_index 等不相關的操作（本地 SQLite 與 EC2 PostgreSQL schema 不同步導致）。
+
+**什麼時候需要跑：**
+
+| 操作 | 需要 migrate？ |
+|------|--------------|
+| 新增 model | ✅ |
+| 新增 / 刪除欄位 | ✅ |
+| 改 Enum 加新選項 | ✅ |
+| 改 route 邏輯 | ❌ |
+| 改 `to_dict()` | ❌ |
+| 改工具函式 | ❌ |
+
+---
+
+### Step 7 — Commit & Deploy
+
+```bash
+git add specs/{feature}.md \
+        app/models/{feature}.py \
+        app/routes/admin_{feature}.py \
+        app/routes/resident_{feature}.py \
+        app/__init__.py \
+        run.py \
+        migrations/versions/{revision}_{feature}.py \
+        CLAUDE.md
+
+git commit -m "feat: add {feature} management feature"
+git push
+```
+
+Push 後在 EC2 跑 deploy script，`flask db upgrade` 自動套用 migration，無需手動進機器。
+
+---
+
+### EC2 Deploy Script（正確版本）
+
+```bash
+#!/bin/bash
+set -e
+
+REPO="git@github.com:willta981165/Property-Management-System-Backend.git"
+TARGET="/home/ubuntu/backend"
+
+if [ -d "$TARGET/.git" ]; then
+    git -C "$TARGET" fetch origin main
+    git -C "$TARGET" reset --hard origin/main
+else
+    git clone "$REPO" "$TARGET"
+fi
+
+cd "$TARGET/backend"
+docker compose down          # 不加 -v，保留資料庫資料
+docker compose up -d --build
+docker image prune -f
+# flask db upgrade 已在 docker-compose.yml command 內自動執行
+```
+
+**docker-compose.yml 的 command（不要動）：**
+```yaml
+command: >
+  sh -c "flask --app run db upgrade && gunicorn --bind 0.0.0.0:5000 --workers 4 --timeout 60 run:app"
+```
 
 ---
 
