@@ -465,6 +465,83 @@ command: >
 
 ---
 
+## CI/CD 監控 SOP
+
+### 環境資訊
+
+| 項目 | 值 |
+|------|-----|
+| GitHub Repo | `willta981165/Property-Management-System-Backend` |
+| Git remote | HTTPS（`https://github.com/willta981165/Property-Management-System-Backend.git`） |
+| EC2 主機 | `ubuntu@ec2-54-186-145-235.us-west-2.compute.amazonaws.com` |
+| EC2 私鑰來源 | `/mnt/c/Users/willt/OneDrive/桌面/key/For_backend.pem` |
+| EC2 私鑰 WSL2 路徑 | `~/.ssh/ec2_key`（每次新開 WSL2 需重新複製，見下方） |
+| Docker container | `backend-backend-1` |
+| App log 路徑 | `/home/ubuntu/backend/backend/logs/logging.txt` |
+
+---
+
+### 新視窗開啟時的前置準備
+
+```bash
+# 1. 複製私鑰到 WSL2（若 ~/.ssh/ec2_key 不存在）
+cp "/mnt/c/Users/willt/OneDrive/桌面/key/For_backend.pem" ~/.ssh/ec2_key
+chmod 600 ~/.ssh/ec2_key
+
+# 2. 確認 gh CLI 已登入
+gh auth status
+# 若未登入：echo "ghp_xxx" | gh auth login --with-token
+# Token 需有 repo + workflow + read:org 權限
+```
+
+---
+
+### Commit → Push → 監控完整指令
+
+```bash
+# Step 1：Commit（只 add 相關檔案，不要 git add .）
+cd "/mnt/c/Users/willt/OneDrive/桌面/New_Project"
+git add backend/<改動的檔案>
+git commit -m "feat/fix/docs: 說明"
+
+# Step 2：Push
+git push origin main
+
+# Step 3：取得最新 run ID 並監控
+RUN_ID=$(gh run list --repo willta981165/Property-Management-System-Backend --limit 1 --json databaseId -q '.[0].databaseId')
+gh run watch $RUN_ID --repo willta981165/Property-Management-System-Backend --exit-status
+```
+
+---
+
+### Actions 失敗時的處理流程
+
+```
+Actions 失敗
+    ├─ test job 失敗   → 看 pytest 錯誤訊息，直接改 code，重新 commit push
+    └─ deploy job 失敗 → SSH 進 EC2 看 log
+```
+
+**SSH 進 EC2 看 log：**
+
+```bash
+EC2="ubuntu@ec2-54-186-145-235.us-west-2.compute.amazonaws.com"
+KEY=~/.ssh/ec2_key
+
+# Docker container 狀態
+ssh -i $KEY $EC2 "docker ps"
+
+# Container 最新 50 行 log（啟動錯誤、migration 錯誤都在這）
+ssh -i $KEY $EC2 "docker logs backend-backend-1 --tail 50"
+
+# App 請求 log（runtime 錯誤）
+ssh -i $KEY $EC2 "tail -50 /home/ubuntu/backend/backend/logs/logging.txt"
+```
+
+**看完 log 修好 code 後，重新跑 Commit → Push → 監控流程即可。**
+
+---
+
 ## 多 Agent 開發指引
 
 | Agent 角色 | 負責範圍 |
