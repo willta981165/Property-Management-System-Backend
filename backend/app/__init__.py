@@ -120,6 +120,8 @@ def create_app(env=None):
     from .routes.admin_dashboard import admin_dashboard_bp
     from .routes.admin_visitor import admin_visitor_bp
     from .routes.resident_visitor import resident_visitor_bp
+    from .routes.admin_visitor_parking import admin_visitor_parking_bp
+    from .routes.resident_visitor_parking import resident_visitor_parking_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
@@ -141,6 +143,8 @@ def create_app(env=None):
     app.register_blueprint(admin_dashboard_bp,             url_prefix='/api/admin/dashboard')
     app.register_blueprint(admin_visitor_bp,               url_prefix='/api/admin/visitors')
     app.register_blueprint(resident_visitor_bp,            url_prefix='/api/resident/visitors')
+    app.register_blueprint(admin_visitor_parking_bp,       url_prefix='/api/admin/visitor-parking')
+    app.register_blueprint(resident_visitor_parking_bp,    url_prefix='/api/resident/visitor-parking')
 
     @app.get('/health')
     def health():

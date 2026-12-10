@@ -21,6 +21,7 @@ from app.models.qr_verification import QrVerification
 from app.models.booking_checkin_log import BookingCheckinLog
 from app.models.parcel import Parcel
 from app.models.visitor import Visitor
+from app.models.visitor_parking import VisitorParking
 
 app = create_app()
 
