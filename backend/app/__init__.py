@@ -32,6 +32,68 @@ _swagger_template = {
     },
     "consumes": ["application/json"],
     "produces": ["application/json"],
+    "definitions": {
+        "VisitorParkingResident": {
+            "type": "object",
+            "properties": {
+                "id":        {"type": "integer", "example": 42},
+                "name":      {"type": "string",  "example": "林美玲"},
+                "unit_code": {"type": "string",  "example": "A棟301"},
+            },
+        },
+        "VisitorParkingTimelineItem": {
+            "type": "object",
+            "properties": {
+                "status":    {"type": "string",  "example": "submitted"},
+                "label":     {"type": "string",  "example": "待確認"},
+                "timestamp": {"type": "string",  "example": "2026-12-15T06:30:00+00:00", "x-nullable": True},
+                "completed": {"type": "boolean", "example": True},
+            },
+        },
+        "VisitorParking": {
+            "type": "object",
+            "properties": {
+                "id":            {"type": "integer", "example": 1},
+                "visitor_name":  {"type": "string",  "example": "王小明"},
+                "license_plate": {"type": "string",  "example": "ABC-1234"},
+                "reserved_date": {"type": "string",  "example": "2026-12-15"},
+                "start_time":    {"type": "string",  "example": "14:00"},
+                "end_time":      {"type": "string",  "example": "17:00"},
+                "notes":         {"type": "string",  "example": "請停 B2", "x-nullable": True},
+                "status": {
+                    "type": "string",
+                    "enum": ["submitted", "arrived", "departed", "no_show", "cancelled"],
+                    "example": "submitted",
+                },
+                "resident": {"$ref": "#/definitions/VisitorParkingResident"},
+                "submitted_at": {"type": "string", "example": "2026-12-13T06:30:00+00:00"},
+                "arrived_at":   {"type": "string", "example": None, "x-nullable": True},
+                "departed_at":  {"type": "string", "example": None, "x-nullable": True},
+                "created_at":   {"type": "string", "example": "2026-12-13T06:30:00+00:00"},
+                "updated_at":   {"type": "string", "example": "2026-12-13T06:30:00+00:00"},
+            },
+        },
+        "VisitorParkingWithTimeline": {
+            "allOf": [
+                {"$ref": "#/definitions/VisitorParking"},
+                {
+                    "type": "object",
+                    "properties": {
+                        "status_timeline": {
+                            "type": "array",
+                            "items": {"$ref": "#/definitions/VisitorParkingTimelineItem"},
+                        },
+                    },
+                },
+            ],
+        },
+        "ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {"type": "string", "example": "只有待確認狀態可以標記報到"},
+            },
+        },
+    },
 }
 
 _swagger_config = {

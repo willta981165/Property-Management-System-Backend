@@ -32,11 +32,22 @@ def today_list():
         in: query
         type: string
         enum: [submitted, arrived, departed, no_show, cancelled]
+        description: 狀態過濾，不傳則回傳今日全部
     responses:
       200:
-        description: 今日停車預約列表
+        description: 今日停車預約列表（reserved_date = 今天），依 start_time 升冪
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/VisitorParking'
+      400:
+        description: 無效的狀態值
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
     """
     err, claims = _admin_required()
     if err:
@@ -69,11 +80,16 @@ def get_detail(pk):
         in: path
         type: integer
         required: true
+        description: visitor_parking.id
     responses:
       200:
-        description: 停車預約詳情
+        description: 停車預約詳情（含 status_timeline）
+        schema:
+          $ref: '#/definitions/VisitorParkingWithTimeline'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       404:
         description: 找不到記錄
     """
@@ -100,13 +116,23 @@ def mark_arrived(pk):
         in: path
         type: integer
         required: true
+        description: visitor_parking.id（前置條件：status == submitted）
     responses:
       200:
-        description: 已標記報到，推播通知住戶
+        description: |
+          submitted → arrived。arrived_at 寫入 UTC 時間。
+          同步送出住戶推播通知（type=visitor_parking_arrived）。
+          回傳更新後完整物件，前端不需重查。
+        schema:
+          $ref: '#/definitions/VisitorParkingWithTimeline'
       400:
-        description: 狀態不符
+        description: 狀態不符（status != submitted）
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       404:
         description: 找不到記錄
     """
@@ -150,13 +176,20 @@ def mark_no_show(pk):
         in: path
         type: integer
         required: true
+        description: visitor_parking.id（前置條件：status == submitted）
     responses:
       200:
-        description: 已標記未到場
+        description: submitted → no_show。無推播通知。回傳更新後完整物件。
+        schema:
+          $ref: '#/definitions/VisitorParkingWithTimeline'
       400:
-        description: 狀態不符
+        description: 狀態不符（status != submitted）
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       404:
         description: 找不到記錄
     """
@@ -188,13 +221,20 @@ def mark_departed(pk):
         in: path
         type: integer
         required: true
+        description: visitor_parking.id（前置條件：status == arrived）
     responses:
       200:
-        description: 已標記離場
+        description: arrived → departed。departed_at 寫入 UTC 時間。回傳更新後完整物件。
+        schema:
+          $ref: '#/definitions/VisitorParkingWithTimeline'
       400:
-        description: 狀態不符
+        description: 狀態不符（status != arrived）
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       404:
         description: 找不到記錄
     """

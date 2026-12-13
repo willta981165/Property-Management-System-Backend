@@ -51,11 +51,17 @@ def create_reservation():
               type: string
     responses:
       201:
-        description: 預約建立成功
+        description: 預約建立成功，status = submitted（不含 status_timeline）
+        schema:
+          $ref: '#/definitions/VisitorParking'
       400:
         description: 缺少必填欄位或日期格式錯誤
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
     """
     org_id, resident_id, err = _get_resident_claims()
     if err[0]:
@@ -97,9 +103,15 @@ def upcoming():
       - Bearer: []
     responses:
       200:
-        description: 即將到來的預約列表
+        description: 即將到來的預約列表，依 reserved_date + start_time 升冪；無資料回傳 []
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/VisitorParking'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
     """
     org_id, resident_id, err = _get_resident_claims()
     if err[0]:
@@ -127,9 +139,15 @@ def history():
       - Bearer: []
     responses:
       200:
-        description: 歷史預約列表
+        description: 歷史預約列表，依 reserved_date + start_time 降冪；無資料回傳 []
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/VisitorParking'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
     """
     org_id, resident_id, err = _get_resident_claims()
     if err[0]:
@@ -160,13 +178,18 @@ def get_detail(pk):
         in: path
         type: integer
         required: true
+        description: visitor_parking.id（只能查詢自己的記錄）
     responses:
       200:
-        description: 預約詳情
+        description: 預約詳情（含 status_timeline）
+        schema:
+          $ref: '#/definitions/VisitorParkingWithTimeline'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       404:
-        description: 找不到記錄
+        description: 找不到記錄（或不屬於此住戶）
     """
     org_id, resident_id, err = _get_resident_claims()
     if err[0]:
@@ -192,15 +215,22 @@ def cancel_reservation(pk):
         in: path
         type: integer
         required: true
+        description: visitor_parking.id（前置條件：status == submitted）
     responses:
       200:
-        description: 已取消
+        description: submitted → cancelled。回傳更新後完整物件，前端不需重查。
+        schema:
+          $ref: '#/definitions/VisitorParkingWithTimeline'
       400:
-        description: 狀態不符
+        description: 狀態不符（status != submitted）
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       403:
         description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
       404:
-        description: 找不到記錄
+        description: 找不到記錄（或不屬於此住戶）
     """
     org_id, resident_id, err = _get_resident_claims()
     if err[0]:
