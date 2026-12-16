@@ -8,9 +8,10 @@
 #    Log: admin_id(int), facility_id(int), slot_id(int), org_id(int). No PII.
 # 4. User verbatim: "管理員追加公設的時候 可以自訂時間區段 像是 8:00~9:00 9:00~10:00
 #    10:00~11:00 這樣追加 然後用戶在預約公設的時候也可以看到各個時間區段"
-from datetime import datetime
+from datetime import date, datetime
 from flask import Blueprint, request, jsonify, g
 from ..extensions import db
+from ..models.booking import Booking, BookingStatus
 from ..models.facility import Facility
 from ..models.facility_slot import FacilitySlot
 from ..utils.decorators import admin_required
@@ -332,22 +333,67 @@ def list_slots(facility_id):
         name: facility_id
         type: integer
         required: true
+      - in: query
+        name: date
+        type: string
+        description: 查詢日期 YYYY-MM-DD，帶入後每個時段附帶當日預約統計；不帶則僅回傳時段定義
     responses:
       200:
-        description: 時段列表
+        description: 時段列表（帶 date 時含各狀態預約人數統計）
+      400:
+        description: 日期格式錯誤
       404:
         description: 找不到公設
     """
-    Facility.query.filter_by(
+    facility = Facility.query.filter_by(
         id=facility_id, organization_id=g.org_id
     ).first_or_404()
+
+    date_str = request.args.get('date')
+    query_date = None
+    if date_str:
+        try:
+            query_date = date.fromisoformat(date_str)
+        except ValueError:
+            return jsonify({'error': '日期格式錯誤，應為 YYYY-MM-DD'}), 400
+
     slots = (
         FacilitySlot.query
         .filter_by(facility_id=facility_id)
         .order_by(FacilitySlot.sort_order.asc(), FacilitySlot.id.asc())
         .all()
     )
-    return jsonify({'slots': [s.to_dict() for s in slots]}), 200
+
+    if query_date is None:
+        return jsonify({'slots': [s.to_dict() for s in slots]}), 200
+
+    result = []
+    for slot in slots:
+        bookings = Booking.query.filter_by(
+            slot_id=slot.id,
+            booking_date=query_date,
+            organization_id=g.org_id,
+        ).all()
+
+        counts = {s.value: 0 for s in BookingStatus}
+        for b in bookings:
+            counts[b.status.value] += b.num_people
+
+        booked = counts['confirmed'] + counts['checked_in'] + counts['departed']
+        d = slot.to_dict()
+        d['date'] = query_date.isoformat()
+        d['confirmed_people'] = counts['confirmed']
+        d['checked_in_people'] = counts['checked_in']
+        d['departed_people'] = counts['departed']
+        d['cancelled_people'] = counts['cancelled']
+        d['booked_people'] = booked
+        d['remaining'] = max(0, facility.max_capacity - booked)
+        result.append(d)
+
+    return jsonify({
+        'date': query_date.isoformat(),
+        'slots': result,
+    }), 200
 
 
 @admin_facility_bp.route('/<int:facility_id>/slots', methods=['POST'])
