@@ -414,9 +414,13 @@ flask --app run db migrate -m "add {feature} table"
 
 ---
 
-### Step 7 — Commit & Deploy
+### Step 7 — Commit, PR, Review & Deploy
 
 ```bash
+# Step 1：建立並切換到 feature branch
+git checkout -b feat/{feature}
+
+# Step 2：Add 相關檔案並 Commit
 git add specs/{feature}.md \
         app/models/{feature}.py \
         app/routes/admin_{feature}.py \
@@ -427,10 +431,39 @@ git add specs/{feature}.md \
         CLAUDE.md
 
 git commit -m "feat: add {feature} management feature"
-git push
+git push origin feat/{feature}
+
+# Step 3：開 PR
+gh pr create --title "feat: add {feature} management feature" --body "..."
+
+# Step 4：監控 CI 測試
+RUN_ID=$(gh run list --repo willta981165/Property-Management-System-Backend --limit 1 --json databaseId -q '.[0].databaseId')
+gh run watch $RUN_ID --repo willta981165/Property-Management-System-Backend --exit-status
 ```
 
-Push 後在 EC2 跑 deploy script，`flask db upgrade` 自動套用 migration，無需手動進機器。
+**Step 5：自主 Code Review 迴圈**
+
+```
+Reviewer Agent 審查 PR diff
+    ↓ 發現問題（權限隔離、validation、log、安全性）
+修 code → git commit -m "fix: ..." → git push origin feat/{feature}
+    → PR 自動更新 → CI 再跑
+    ↓ 無問題
+繼續下一步
+```
+
+審查重點：
+- 所有查詢加 `organization_id` 過濾
+- `@admin_required` / `@jwt_required()` 正確套用
+- 必填欄位缺失回 400
+- 敏感操作有 `app_logger` 記錄
+
+```bash
+# Step 6：CI 通過 + Review 無問題 → merge
+gh pr merge --squash --delete-branch
+```
+
+Merge 後 GitHub Actions 自動觸發 deploy job，`flask db upgrade` 自動套用 migration，無需手動進機器。
 
 ---
 
