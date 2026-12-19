@@ -53,6 +53,10 @@ def dashboard_summary():
               type: integer
             notification_unread:
               type: integer
+            visitor_pending:
+              type: integer
+            parking_upcoming:
+              type: integer
       403:
         description: 僅住戶可使用
     """
