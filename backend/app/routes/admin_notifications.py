@@ -1,0 +1,64 @@
+from flask import Blueprint, jsonify, g
+
+from ..extensions import db
+from ..models.admin_notification import AdminNotification
+from ..utils.decorators import admin_required
+
+admin_notifications_bp = Blueprint('admin_notifications', __name__)
+
+
+@admin_notifications_bp.route('', methods=['GET'])
+@admin_required
+def list_notifications():
+    """
+    管理員鈴鐺通知列表
+    ---
+    tags:
+      - Admin - Notifications
+    security:
+      - Bearer: []
+    responses:
+      200:
+        description: 最新 50 筆通知及未讀數量
+    """
+    org_id = g.org_id
+
+    notifications = (
+        AdminNotification.query
+        .filter_by(organization_id=org_id)
+        .order_by(AdminNotification.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    unread_count = AdminNotification.query.filter_by(
+        organization_id=org_id, is_read=False
+    ).count()
+
+    return jsonify({
+        'unread_count': unread_count,
+        'notifications': [n.to_dict() for n in notifications],
+    }), 200
+
+
+@admin_notifications_bp.route('/read-all', methods=['PATCH'])
+@admin_required
+def mark_all_read():
+    """
+    全部標為已讀（鈴鐺歸零）
+    ---
+    tags:
+      - Admin - Notifications
+    security:
+      - Bearer: []
+    responses:
+      200:
+        description: 全部標為已讀成功
+    """
+    org_id = g.org_id
+
+    AdminNotification.query.filter_by(
+        organization_id=org_id, is_read=False
+    ).update({'is_read': True}, synchronize_session=False)
+    db.session.commit()
+
+    return jsonify({'message': '全部通知已標為已讀'}), 200

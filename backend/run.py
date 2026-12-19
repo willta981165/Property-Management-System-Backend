@@ -22,6 +22,7 @@ from app.models.booking_checkin_log import BookingCheckinLog
 from app.models.parcel import Parcel
 from app.models.visitor import Visitor
 from app.models.visitor_parking import VisitorParking
+from app.models.admin_notification import AdminNotification
 
 app = create_app()
 
