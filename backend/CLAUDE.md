@@ -24,41 +24,52 @@ backend/
 │   ├── extensions.py             # db, jwt, bcrypt, cors 初始化
 │   ├── models/
 │   │   ├── admin.py
-│   │   ├── organization.py
-│   │   ├── resident.py
-│   │   ├── facility.py
-│   │   ├── facility_slot.py
+│   │   ├── admin_notification.py # 管理員鈴鐺通知
+│   │   ├── announcement.py       # 公告
+│   │   ├── announcement_read.py  # 公告已讀記錄
 │   │   ├── booking.py
 │   │   ├── booking_checkin_log.py
+│   │   ├── facility.py
+│   │   ├── facility_slot.py
+│   │   ├── notification.py       # 住戶通知
+│   │   ├── organization.py
+│   │   ├── parcel.py
 │   │   ├── qr_action_token.py
 │   │   ├── qr_verification.py
-│   │   ├── repair_ticket.py
 │   │   ├── repair_category.py
-│   │   ├── parcel.py             # ✅ 已完成
-│   │   └── visitor.py            # 🔧 開發中
+│   │   ├── repair_ticket.py
+│   │   ├── resident.py
+│   │   ├── visitor.py
+│   │   └── visitor_parking.py
 │   ├── routes/
 │   │   ├── auth.py
 │   │   ├── org.py
 │   │   ├── admin.py
-│   │   ├── admin_facility.py
+│   │   ├── admin_announcement.py
 │   │   ├── admin_booking.py
+│   │   ├── admin_dashboard.py
+│   │   ├── admin_facility.py
+│   │   ├── admin_notifications.py
+│   │   ├── admin_parcel.py
 │   │   ├── admin_qr.py
 │   │   ├── admin_repair.py
-│   │   ├── admin_parcel.py       # ✅ 已完成
-│   │   ├── admin_visitor.py      # 🔧 開發中
+│   │   ├── admin_visitor.py
+│   │   ├── admin_visitor_parking.py
+│   │   ├── resident_announcement.py
 │   │   ├── resident_booking.py
+│   │   ├── resident_dashboard.py
+│   │   ├── resident_notification.py
+│   │   ├── resident_parcel.py
 │   │   ├── resident_qr.py
 │   │   ├── resident_repair.py
-│   │   ├── resident_parcel.py    # ✅ 已完成
-│   │   └── resident_visitor.py   # 🔧 開發中
+│   │   ├── resident_visitor.py
+│   │   └── resident_visitor_parking.py
 │   └── utils/
-│       ├──          # admin_required decorator
-│       └── logger.py             # app_logger
-├── docs/
-│   ├── parcel-spec.md            # ✅ 已完成
-│   └── visitor-spec.md           # 🔧 開發中
-├── specs/
-│   └── visitor.md                # 🔧 開發中
+│       ├── decorators.py         # admin_required decorator
+│       ├── logger.py             # app_logger
+│       ├── notify.py             # push_notification / push_admin_notification
+│       └── parcel_helpers.py     # 包裹逾期判斷輔助函式
+├── specs/                        # 功能 Spec 文件（開發前先寫）
 ├── migrations/                   # Flask-Migrate 遷移檔
 ├── nginx/                        # Nginx 設定
 ├── Dockerfile
@@ -74,10 +85,10 @@ backend/
 ### ✅ 認證系統（Auth）
 - **檔案：** `app/routes/auth.py`
 - POST `/admin/register` — 管理員註冊（需 org_code）
-- POST `/login` — 管理員與住戶共用登入（by org_code + identifier）
+- POST `/login` — 管理員與住戶共用登入
 - POST `/refresh` — Refresh Token 換 Access Token
 - GET `/me` — 取得當前登入使用者資料
-- PUT `/change-password` — 修改密碼（Admin 最少 8 碼，Resident 最少 6 碼）
+- PUT `/change-password` — 修改密碼
 - JWT claims 包含：`role`, `user_type`（admin/resident）, `org_id`
 
 ### ✅ 組織管理（Organization）
@@ -94,151 +105,116 @@ backend/
 - **檔案：** `app/models/resident.py`
 - 角色：`resident`（住戶）/ `family`（家屬）
 - 識別：`unit_code`（戶號）或手機號碼登入
-- 同一建案內 unit_code、phone、email 皆唯一
 
 ### ✅ 公設管理（Facility）
-- **檔案：** `app/models/facility.py`, `app/models/facility_slot.py`
-- **管理員路由：** `app/routes/admin_facility.py`
+- **檔案：** `app/models/facility.py`, `app/models/facility_slot.py`, `app/routes/admin_facility.py`
 - 公設可自訂時間區段（FacilitySlot），每個區段有 `sort_order`
-- 欄位：name, icon, max_capacity, rules, sort_order, current_occupancy
 
 ### ✅ 預約系統（Booking）
-- **檔案：** `app/models/booking.py`, `app/models/booking_checkin_log.py`
-- **住戶路由：** `app/routes/resident_booking.py`
-- **管理員路由：** `app/routes/admin_booking.py`
+- **檔案：** `app/models/booking.py`, `app/routes/resident_booking.py`, `app/routes/admin_booking.py`
 - 狀態流程：`confirmed` → `checked_in` → `departed` / `cancelled`
-- 以 `slot_id` 關聯時間區段，以 `booking_date` 記錄日期
-- 欄位：num_people, notes, cancelled_by_admin, checked_in_at, departed_at
 
 ### ✅ QR Code 系統（QR Check-in/Departure）
-- **檔案：** `app/models/qr_action_token.py`, `app/models/qr_verification.py`
-- **住戶路由：** `app/routes/resident_qr.py`
-- **管理員路由：** `app/routes/admin_qr.py`
+- **檔案：** `app/models/qr_action_token.py`, `app/routes/resident_qr.py`, `app/routes/admin_qr.py`
 - Token TTL：45 秒；驗證後確認 TTL：180 秒
-- Token 以 SHA-256 hash 儲存，不存明文
-- Purpose prefix：`fci_`（facility_checkin）、`fdp_`（facility_departure）
 
 ### ✅ 報修系統（Repair Ticket）
-- **檔案：** `app/models/repair_ticket.py`, `app/models/repair_category.py`
-- **住戶路由：** `app/routes/resident_repair.py`
-- **管理員路由：** `app/routes/admin_repair.py`
+- **檔案：** `app/models/repair_ticket.py`, `app/routes/resident_repair.py`, `app/routes/admin_repair.py`
 - 狀態：`pending` → `in_progress` → `completed`
 - 工單編號格式：`REQ-YYYYMM{id:04d}`
-- 管理員可回覆、設定維修預約日期與時段
-- 支援維修類別（RepairCategory）分類查詢
+- 提交時觸發 `push_admin_notification(repair_submitted)`
+
+### ✅ 包裹管理（Parcel）
+- **檔案：** `app/models/parcel.py`, `app/routes/admin_parcel.py`, `app/routes/resident_parcel.py`
+- 狀態流程：`pending` → `overdue`（7天 lazy update）→ `picked_up` / `returned` / `abnormal`
+- 包裹編號格式：`PCL-YYYYMM{id:04d}`
+- 逾期判斷：API 查詢時 lazy update（`arrived_at + 7天 <= now`）
+- 管理員標記 returned/abnormal 時觸發 `push_notification` 給住戶
+
+### ✅ 訪客到訪管理（Visitor）
+- **Spec：** `specs/visitor.md`
+- **檔案：** `app/models/visitor.py`, `app/routes/admin_visitor.py`, `app/routes/resident_visitor.py`
+- **管理員路由（prefix: `/admin/visitors`）：**
+  - GET `/today` — 今日訪客列表（支援 status 篩選）
+  - POST `/` — 登記新訪客（觸發推播通知住戶）
+  - GET `/<id>` — 訪客詳情 + Status Timeline
+  - PUT `/<id>/allow-in` — 允許進入（approved → inside）
+  - PUT `/<id>/checkout` — 登記離場（inside → departed）
+  - POST `/<id>/resend-notification` — 重送推播給住戶
+- **住戶路由（prefix: `/resident/visitors`）：**
+  - GET `/today` — 今日訪客記錄
+  - GET `/history` — 歷史記錄
+  - GET `/<id>` — 訪客詳情
+  - PUT `/<id>/approve` — 允許訪客（notified → approved），觸發 `push_admin_notification(visitor_responded)`
+  - PUT `/<id>/deny` — 拒絕訪客（notified → denied），觸發 `push_admin_notification(visitor_responded)`
+- **狀態機：** `registered` → `notified` → `approved` / `denied` → `inside` → `departed`
+
+### ✅ 訪客停車管理（Visitor Parking）
+- **Spec：** `specs/visitor_parking.md`
+- **檔案：** `app/models/visitor_parking.py`, `app/routes/admin_visitor_parking.py`, `app/routes/resident_visitor_parking.py`
+- **住戶路由（prefix: `/resident/visitor-parking`）：**
+  - POST `/` — 新增預約，觸發 `push_admin_notification(visitor_parking_new)`
+  - GET `/upcoming` — 即將到來的預約（reserved_date >= 今天）
+  - GET `/history` — 歷史預約
+  - GET `/<pk>` — 詳情
+  - PUT `/<pk>/cancel` — 取消（僅限 submitted 狀態）
+- **狀態：** `submitted` → `confirmed` / `rejected` / `cancelled`
+
+### ✅ 公告系統（Announcement）
+- **Spec：** `specs/announcement.md`
+- **檔案：** `app/models/announcement.py`, `app/models/announcement_read.py`, `app/routes/admin_announcement.py`, `app/routes/resident_announcement.py`
+- 支援置頂（`is_pinned`）、過期時間（`expires_at`）
+- 住戶已讀追蹤：`AnnouncementRead` model（`announcement_id` + `resident_id`）
+
+### ✅ 住戶通知系統（Notification）
+- **Spec：** `specs/notification.md`
+- **檔案：** `app/models/notification.py`, `app/routes/resident_notification.py`, `app/utils/notify.py`
+- **住戶路由（prefix: `/resident/notifications`）：**
+  - GET `/` — 通知列表（unread_count + 50筆）
+  - PATCH `/read-all` — 全部標為已讀
+- Helper：`push_notification(org_id, resident_id, type, title, body, related_type, related_id)`
+
+### ✅ 管理員首頁角標（Admin Dashboard）
+- **Spec：** `specs/admin_dashboard.md`
+- **檔案：** `app/routes/admin_dashboard.py`
+- GET `/api/admin/dashboard/summary` → 7 個欄位：
+  - `visitor_pending`（今日訪客待處理）
+  - `parcel_pending` / `parcel_overdue`
+  - `parking_pending`（submitted + 未到期）
+  - `booking_today`（今日已確認預約）
+  - `repair_active`（pending + in_progress）
+  - `notification_unread`（鈴鐺未讀）
+- parcel_overdue 採 lazy update（`arrived_at + 7天 <= now`）
+
+### ✅ 管理員通知系統（Admin Notification）
+- **Spec：** `specs/admin_notification.md`
+- **檔案：** `app/models/admin_notification.py`, `app/routes/admin_notifications.py`, `app/utils/notify.py`
+- **管理員路由（prefix: `/api/admin/notifications`）：**
+  - GET `/` — unread_count + 最新 50 筆通知
+  - PATCH `/read-all` — 全部標為已讀（鈴鐺歸零）
+- Helper：`push_admin_notification(org_id, type, title, body, related_type, related_id)`
+- 觸發點：`repair_submitted`、`visitor_responded`、`visitor_parking_new`
+
+### ✅ 住戶首頁角標（Resident Dashboard）
+- **Spec：** `specs/dashboard.md`
+- **檔案：** `app/routes/resident_dashboard.py`
+- GET `/api/resident/dashboard/summary` → 7 個欄位：
+  - `parcel_pending`（pending + overdue）
+  - `announcement_unread`（未過期公告中未讀數）
+  - `repair_active`（pending + in_progress）
+  - `booking_upcoming`（confirmed + 未到期）
+  - `notification_unread`
+  - `visitor_pending`（status = notified，等待住戶回應）
+  - `parking_upcoming`（submitted + reserved_date >= 今天）
 
 ### ✅ 日誌系統（Logging）
 - **檔案：** `app/utils/logger.py`
-- 所有認證事件（登入、註冊、改密）皆記錄 IP、user_id、org_id
-- 不記錄任何密碼或敏感個資
-
-### ✅ 包裹管理（Parcel）
-- **Spec：** `docs/parcel-spec.md`
-- **檔案：** `app/models/parcel.py`、`app/routes/admin_parcel.py`、`app/routes/resident_parcel.py`
-- **管理員路由（prefix: `/admin/parcels`）：**
-  - GET `/` — 列表（支援 `status` 篩選 + `q` 搜尋）
-  - POST `/` — 登記新包裹
-  - GET `/<parcel_id>` — 詳情（含 status_timeline）
-  - POST `/<parcel_id>/pickup` — 確認領取（住戶簽名 base64）
-  - PUT `/<parcel_id>/status` — 更新逾期包裹狀態（returned / abnormal）
-  - GET `/residents/search` — 搜尋住戶（登記表單用）
-- **住戶路由（prefix: `/resident/parcels`）：**
-  - GET `/` — 取得我的包裹列表（`status` 篩選）
-  - GET `/<parcel_id>` — 取得我的包裹詳情
-- **狀態流程：** `pending` → `overdue`（7天 lazy update）→ `picked_up` / `returned` / `abnormal`
-- 包裹編號格式：`PCL-YYYYMM{id:04d}`
-- 逾期判斷：API 查詢時 lazy update（不需背景排程）
-- 簽名以 base64 字串存 DB（`signature_data` 欄位）
+- 所有認證事件皆記錄 IP、user_id、org_id
+- 不記錄密碼、token 明文或完整個資
 
 ---
 
 ## 待開發功能
-
-### 🔲 管理員角標與通知系統（Admin Dashboard + Notification）
-- **Spec：** `specs/admin_dashboard.md`、`specs/admin_notification.md`
-- 預計新增：`app/models/admin_notification.py`、`app/routes/admin_dashboard.py`、`app/routes/admin_notifications.py`
-- `push_admin_notification()` helper 寫入 `app/utils/notification.py`
-- 觸發點：`resident_repair.py`（提交報修）、`resident_visitor.py`（住戶回應訪客）、`resident_visitor_parking.py`（新增停車預約）
-
-### 🔲 公告系統（Announcement / 布告欄）
-- **Spec：** 開發前由 Planner Agent 讀 UIUX 圖後產出 `docs/announcement-spec.md`
-- 功能範圍：管理員發布 / 編輯 / 刪除公告，住戶查閱公告列表與詳情
-- 支援置頂（is_pinned）、已讀狀態追蹤（per-resident read log）
-- 預計新增：`app/models/announcement.py`、`app/models/announcement_read.py`、`app/routes/admin_announcement.py`、`app/routes/resident_announcement.py`
-
-### 🔧 訪客到訪管理（Visitor）— 開發中
-
-**Spec：** `specs/visitor.md`  
-**檔案：** `app/models/visitor.py`、`app/routes/admin_visitor.py`、`app/routes/resident_visitor.py`
-
-#### 核心流程（狀態機）
-
-```
-registered（已登記）
-    ↓ 系統自動推播通知住戶
-notified（已通知）       ← 警衛 list 顯示「待審核 Pending」，無按鈕
-    ↓ 住戶點允許            ↓ 住戶點拒絕
-approved（已允許）        denied（已拒絕）
-    ↓ 警衛點「允許進入 Allow In」
-inside（已報到）          ← 警衛 list 顯示「已報到 Inside」+「登記離場」按鈕
-    ↓ 警衛點「登記離場 Check Out」
-departed（已離場）
-```
-
-#### Visitor Model 欄位
-
-| 欄位 | 說明 |
-|-----|------|
-| `visitor_name` | 訪客姓名 |
-| `visitor_phone` | 訪客電話 |
-| `reason` | 來訪事由（Family Visit 等） |
-| `notes` | 備註（可空） |
-| `status` | Enum：registered / notified / approved / denied / inside / departed |
-| `registered_by_id` | FK → admins.id（登記的警衛/管理員） |
-| `resident_id` | FK → residents.id（被通知的住戶） |
-| `registered_at` | 警衛登記時間 |
-| `notified_at` | 推播發出時間 |
-| `responded_at` | 住戶允許/拒絕時間 |
-| `arrived_at` | 警衛點允許進入時間 |
-| `departed_at` | 警衛點登記離場時間 |
-
-#### 警衛/管理員 Routes（prefix: `/admin/visitors`）
-
-| Method | Path | 說明 |
-|--------|------|------|
-| `GET` | `/today` | 今日訪客列表（支援 status 篩選） |
-| `POST` | `/` | 登記新訪客（觸發推播） |
-| `GET` | `/<id>` | 訪客詳情 + Status Timeline |
-| `PUT` | `/<id>/allow-in` | 允許進入（approved → inside） |
-| `PUT` | `/<id>/checkout` | 登記離場（inside → departed） |
-| `POST` | `/<id>/resend-notification` | 重送推播給住戶 |
-
-#### 住戶 Routes（prefix: `/resident/visitors`）
-
-| Method | Path | 說明 |
-|--------|------|------|
-| `GET` | `/today` | 到訪記錄（registered_at 為今天） |
-| `GET` | `/history` | 歷史記錄（registered_at 為今天以前） |
-| `GET` | `/<id>` | 訪客詳情 |
-| `PUT` | `/<id>/approve` | 允許訪客（notified → approved） |
-| `PUT` | `/<id>/deny` | 拒絕訪客（notified → denied） |
-
-#### 住戶「我的訪客」分頁邏輯
-
-| Tab | 顯示內容 |
-|-----|---------|
-| 到訪記錄 Upcoming | `registered_at` 為**今天**（午夜切分） |
-| 歷史記錄 History | `registered_at` 為**今天以前** |
-
-#### 警衛 List 顯示邏輯
-
-| 後端 status | 警衛 list 標籤 | 顯示按鈕 |
-|------------|--------------|---------|
-| `registered` / `notified` | 待審核 Pending | 無 |
-| `approved` | 待審核 Pending | **允許進入 Allow In** |
-| `inside` | 已報到 Inside | **登記離場 Check Out** |
-| `denied` | 已拒絕 Denied | 無 |
-| `departed` | 已離場 Departed | 無 |
 
 ### 🔲 費用管理（Billing）
 - 管理費、停車費帳單
@@ -355,6 +331,12 @@ responses:
 - 只有 description 沒有 schema 的 endpoint，Swagger 顯示空白 — 至少要補 `schema.properties`。
 - 新增欄位到 `jsonify()` 時，同一個 commit 內一定要同步補 docstring。
 
+### 12. 通知寫入規範
+- **住戶通知：** `push_notification(org_id, resident_id, type, title, body, related_type, related_id)`
+- **管理員通知：** `push_admin_notification(org_id, type, title, body, related_type, related_id)`
+- 兩個 helper 皆只做 `session.add`，**不自行 commit** — 由呼叫方的業務 commit 一起帶走。
+- 需要 `related_id` 且是新建物件時，必須先 `db.session.flush()` 取得 auto-increment id，再呼叫 helper，最後 commit。
+
 ---
 
 ## 技術堆疊速查
@@ -386,12 +368,13 @@ responses:
 3. 建 Model（app/models/{feature}.py）+ 註冊到 run.py
         ↓
 4. 建 Routes（app/routes/admin_{feature}.py + resident_{feature}.py）
+           └─ Swagger docstring properties 與 jsonify() 欄位同步
         ↓
 5. 註冊 Blueprint（app/__init__.py）
         ↓
 6. 跑 Migration（本地）
         ↓
-7. Commit + Push → EC2 自動 Deploy
+7. Commit + Push → PR → CI → Self-Review → Merge → EC2 自動 Deploy
 ```
 
 ---
@@ -468,15 +451,14 @@ git push origin feat/{feature}
 gh pr create --title "feat: add {feature} management feature" --body "..."
 
 # Step 4：監控 CI 測試
-RUN_ID=$(gh run list --repo willta981165/Property-Management-System-Backend --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch $RUN_ID --repo willta981165/Property-Management-System-Backend --exit-status
+gh pr checks <PR號> --watch
 ```
 
 **Step 5：自主 Code Review 迴圈**
 
 ```
-Reviewer Agent 審查 PR diff
-    ↓ 發現問題（權限隔離、validation、log、安全性）
+gh pr diff <PR號>
+    ↓ 發現問題（權限隔離、validation、log、安全性、Swagger 同步）
 修 code → git commit -m "fix: ..." → git push origin feat/{feature}
     → PR 自動更新 → CI 再跑
     ↓ 無問題
@@ -492,7 +474,11 @@ Reviewer Agent 審查 PR diff
 
 ```bash
 # Step 6：CI 通過 + Review 無問題 → merge
-gh pr merge --squash --delete-branch
+gh pr merge <PR號> --squash --delete-branch
+
+# Step 7：監控 deploy
+gh run list --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run watch <RUN_ID> --exit-status
 ```
 
 Merge 後 GitHub Actions 自動觸發 deploy job，`flask db upgrade` 自動套用 migration，無需手動進機器。
@@ -561,24 +547,6 @@ gh auth status
 
 ---
 
-### Commit → Push → 監控完整指令
-
-```bash
-# Step 1：Commit（只 add 相關檔案，不要 git add .）
-cd "/mnt/c/Users/willt/OneDrive/桌面/New_Project"
-git add backend/<改動的檔案>
-git commit -m "feat/fix/docs: 說明"
-
-# Step 2：Push
-git push origin main
-
-# Step 3：取得最新 run ID 並監控
-RUN_ID=$(gh run list --repo willta981165/Property-Management-System-Backend --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch $RUN_ID --repo willta981165/Property-Management-System-Backend --exit-status
-```
-
----
-
 ### Actions 失敗時的處理流程
 
 ```
@@ -603,52 +571,18 @@ ssh -i $KEY $EC2 "docker logs backend-backend-1 --tail 50"
 ssh -i $KEY $EC2 "tail -50 /home/ubuntu/backend/backend/logs/logging.txt"
 ```
 
-**看完 log 修好 code 後，重新跑 Commit → Push → 監控流程即可。**
-
 ---
 
 ## 多 Agent 開發指引
 
 | Agent 角色 | 負責範圍 |
 |-----------|---------|
-| **Planner Agent** | 讀 UIUX 圖 → 產出 `docs/{feature}-spec.md` |
+| **Planner Agent** | 讀 UIUX 圖 → 產出 `specs/{feature}.md` |
 | **Model Agent** | `app/models/` — 參考現有 model 風格新增 |
 | **API Agent** | `app/routes/` — 參考 `resident_booking.py` 或 `admin_repair.py` |
-| **Reviewer Agent** | 審查權限隔離、Input validation、日誌是否完整 |
+| **Reviewer Agent** | 審查權限隔離、Input validation、日誌、Swagger 同步 |
 
 **跨 Agent 共享方式：**
-1. 功能 Spec 寫入 `docs/{feature}-spec.md`
+1. 功能 Spec 寫入 `specs/{feature}.md`
 2. 所有 Agent 開始前先讀此 `CLAUDE.md` + 對應 spec 檔案
 3. Model 完成後，API Agent 才開始（有依賴關係時循序進行）
-
----
-
-## 當前功能：訪客到訪管理（Visitor）
-
-**開發流程：**
-1. **Task 1** — 建立 `specs/visitor.md` + `app/models/visitor.py` + migration
-2. **Task 2** — 建立 `app/routes/admin_visitor.py`（警衛/管理員端）
-3. **Task 3** — 建立 `app/routes/resident_visitor.py`（住戶端）
-4. **Task 4** — 補 `tests/test_visitor.py` + 在 `app/__init__.py` 註冊兩個 blueprint
-
-**設計細節參見：** 本文件「待開發功能 → 訪客到訪管理」區塊
-
----
-
-## 下一個功能（待訪客完成後）：公告系統（Announcement / 布告欄）
-
-**開發前置流程：**
-1. **Planner Agent** 讀取 UIUX 圖 → 產出 `docs/announcement-spec.md`
-2. **Model Agent** 讀 `CLAUDE.md` + `docs/announcement-spec.md` → 建立 `app/models/announcement.py`、`app/models/announcement_read.py` + migration
-3. **API Agent A**（管理員端） 讀 spec → 建立 `app/routes/admin_announcement.py`
-4. **API Agent B**（住戶端） 讀 spec → 建立 `app/routes/resident_announcement.py`（可與 Agent A 並行）
-5. **Reviewer Agent** 審查權限隔離、input validation、log 完整性
-
-**預期 Blueprint prefix：**
-- 管理員：`/admin/announcements`
-- 住戶：`/resident/announcements`
-
-**核心設計要點（待 Planner 確認後補充）：**
-- 公告需支援置頂（`is_pinned`）與排序
-- 已讀追蹤：獨立 `AnnouncementRead` model（`announcement_id` + `resident_id`）
-- 資料隔離：所有查詢加 `organization_id` 過濾
