@@ -20,6 +20,35 @@ def list_notifications():
     responses:
       200:
         description: 最新 50 筆通知及未讀數量
+        schema:
+          type: object
+          properties:
+            unread_count:
+              type: integer
+            notifications:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  type:
+                    type: string
+                    example: repair_submitted
+                  title:
+                    type: string
+                  body:
+                    type: string
+                  is_read:
+                    type: boolean
+                  related_type:
+                    type: string
+                  related_id:
+                    type: integer
+                  created_at:
+                    type: string
+      403:
+        description: 非管理員 token
     """
     org_id = g.org_id
 
@@ -53,6 +82,14 @@ def mark_all_read():
     responses:
       200:
         description: 全部標為已讀成功
+        schema:
+          type: object
+          properties:
+            message:
+              type: string
+              example: 全部通知已標為已讀
+      403:
+        description: 非管理員 token
     """
     org_id = g.org_id
 
