@@ -330,6 +330,31 @@ app_logger.warning(f"[MODULE] Warning | reason=xxx")
 - 住戶 API 用 `@jwt_required()` 後從 JWT claims 取 `org_id`，再過濾資料
 - Input validation：必填欄位缺失回 400，型別錯誤回 400
 
+### 11. Swagger 文件同步規範
+**每次新增或修改 API response 欄位，docstring 的 `properties` 必須同步更新。**
+
+Swagger UI（Flasgger）讀的是 docstring 的 `schema.properties`，不是實際 `jsonify()` 的 key。若 docstring 沒更新，Swagger 顯示舊版本，前端看到的文件會是錯的。
+
+新增 route 時 response 格式範例：
+
+```python
+responses:
+  200:
+    description: 說明
+    schema:
+      type: object
+      properties:
+        field_a:
+          type: integer
+        field_b:
+          type: string
+  403:
+    description: 權限不足
+```
+
+- 只有 description 沒有 schema 的 endpoint，Swagger 顯示空白 — 至少要補 `schema.properties`。
+- 新增欄位到 `jsonify()` 時，同一個 commit 內一定要同步補 docstring。
+
 ---
 
 ## 技術堆疊速查
@@ -463,6 +488,7 @@ Reviewer Agent 審查 PR diff
 - `@admin_required` / `@jwt_required()` 正確套用
 - 必填欄位缺失回 400
 - 敏感操作有 `app_logger` 記錄
+- **Swagger docstring `properties` 與實際 `jsonify()` 回傳欄位一致**（新增欄位必須同步補 docstring）
 
 ```bash
 # Step 6：CI 通過 + Review 無問題 → merge
