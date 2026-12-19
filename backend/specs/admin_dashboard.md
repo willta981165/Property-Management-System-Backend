@@ -13,6 +13,7 @@
   "parcel_overdue": 2,
   "parking_pending": 1,
   "booking_today": 4,
+  "repair_active": 3,
   "notification_unread": 2
 }
 ```
@@ -28,6 +29,7 @@
 | `parcel_overdue` | parcels.status = overdue（lazy update），屬於該 org |
 | `parking_pending` | visitor_parking.status = submitted 且 reserved_date >= 今天，屬於該 org |
 | `booking_today` | bookings.status = confirmed 且 booking_date = 今天，屬於該 org |
+| `repair_active` | repair_tickets.status IN (pending, in_progress)，屬於該 org |
 | `notification_unread` | admin_notifications.is_read = false，屬於該 org |
 
 ## Invariant: 設計原則

@@ -6,6 +6,7 @@ from ..extensions import db
 from ..models.admin_notification import AdminNotification
 from ..models.booking import Booking, BookingStatus
 from ..models.parcel import Parcel, ParcelStatus
+from ..models.repair_ticket import RepairTicket, RepairStatus
 from ..models.visitor import Visitor, VisitorStatus
 from ..models.visitor_parking import VisitorParking, VisitorParkingStatus
 from ..utils.decorators import admin_required
@@ -41,6 +42,8 @@ def dashboard_summary():
             parking_pending:
               type: integer
             booking_today:
+              type: integer
+            repair_active:
               type: integer
             notification_unread:
               type: integer
@@ -85,6 +88,11 @@ def dashboard_summary():
         Booking.booking_date == today,
     ).count()
 
+    repair_active = RepairTicket.query.filter(
+        RepairTicket.organization_id == org_id,
+        RepairTicket.status.in_([RepairStatus.pending, RepairStatus.in_progress]),
+    ).count()
+
     notification_unread = AdminNotification.query.filter(
         AdminNotification.organization_id == org_id,
         AdminNotification.is_read == False,
@@ -96,5 +104,6 @@ def dashboard_summary():
         'parcel_overdue': parcel_overdue,
         'parking_pending': parking_pending,
         'booking_today': booking_today,
+        'repair_active': repair_active,
         'notification_unread': notification_unread,
     }), 200
