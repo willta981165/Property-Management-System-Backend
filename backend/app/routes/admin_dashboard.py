@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 
 from flask import Blueprint, jsonify, g
 
@@ -9,6 +9,7 @@ from ..models.parcel import Parcel, ParcelStatus
 from ..models.visitor import Visitor, VisitorStatus
 from ..models.visitor_parking import VisitorParking, VisitorParkingStatus
 from ..utils.decorators import admin_required
+from ..utils.parcel_helpers import OVERDUE_DAYS
 
 admin_dashboard_bp = Blueprint('admin_dashboard', __name__)
 
@@ -48,11 +49,11 @@ def dashboard_summary():
     today = date.today()
 
     # lazy-update overdue parcels before counting
-    now = datetime.now(timezone.utc)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=OVERDUE_DAYS)
     Parcel.query.filter(
         Parcel.organization_id == org_id,
         Parcel.status == ParcelStatus.pending,
-        Parcel.overdue_at <= now,
+        Parcel.arrived_at <= cutoff,
     ).update({'status': ParcelStatus.overdue}, synchronize_session=False)
     db.session.commit()
 
