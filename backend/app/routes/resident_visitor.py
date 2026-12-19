@@ -6,6 +6,7 @@ from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 from ..extensions import db
 from ..models.visitor import Visitor, VisitorStatus
 from ..models.resident import Resident
+from ..utils.notify import push_admin_notification
 
 resident_visitor_bp = Blueprint('resident_visitor', __name__)
 
@@ -173,6 +174,11 @@ def approve_visitor(visitor_id):
 
     visitor.status = VisitorStatus.approved
     visitor.responded_at = _utc_now()
+    push_admin_notification(
+        org_id, 'visitor_responded', '訪客已獲允許',
+        f'住戶 {resident.unit_code} 已允許訪客 {visitor.visitor_name} 進入，請協助放行',
+        'visitor', visitor.id,
+    )
     db.session.commit()
 
     return jsonify({'message': '已允許訪客，管理員可放行', 'visitor': visitor.to_dict(include_timeline=True)}), 200
@@ -218,6 +224,11 @@ def deny_visitor(visitor_id):
 
     visitor.status = VisitorStatus.denied
     visitor.responded_at = _utc_now()
+    push_admin_notification(
+        org_id, 'visitor_responded', '訪客已被拒絕',
+        f'住戶 {resident.unit_code} 已拒絕訪客 {visitor.visitor_name} 進入',
+        'visitor', visitor.id,
+    )
     db.session.commit()
 
     return jsonify({'message': '已拒絕訪客', 'visitor': visitor.to_dict(include_timeline=True)}), 200

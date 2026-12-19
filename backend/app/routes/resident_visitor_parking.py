@@ -5,6 +5,7 @@ from flask_jwt_extended import get_jwt, jwt_required
 
 from ..extensions import db
 from ..models.visitor_parking import VisitorParking, VisitorParkingStatus
+from ..utils.notify import push_admin_notification
 
 resident_visitor_parking_bp = Blueprint('resident_visitor_parking', __name__)
 
@@ -87,6 +88,12 @@ def create_reservation():
         notes=data.get('notes'),
     )
     db.session.add(record)
+    db.session.flush()
+    push_admin_notification(
+        org_id, 'visitor_parking_new', '新停車預約',
+        f'{record.visitor_name}（{record.license_plate}）預約 {record.reserved_date} 停車，請注意確認',
+        'visitor_parking', record.id,
+    )
     db.session.commit()
     return jsonify(record.to_dict()), 201
 
