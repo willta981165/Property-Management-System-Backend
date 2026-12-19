@@ -375,6 +375,8 @@ responses:
 6. 跑 Migration（本地）
         ↓
 7. Commit + Push → PR → CI → Self-Review → Merge → EC2 自動 Deploy
+        ↓
+8. 更新 CLAUDE.md（目錄結構、已完成功能、待開發功能）
 ```
 
 ---
@@ -482,6 +484,25 @@ gh run watch <RUN_ID> --exit-status
 ```
 
 Merge 後 GitHub Actions 自動觸發 deploy job，`flask db upgrade` 自動套用 migration，無需手動進機器。
+
+**Step 8：功能完成後更新 CLAUDE.md**
+
+每個功能 merge 進 main 後，必須同步更新此 `CLAUDE.md`：
+
+| 區塊 | 更新內容 |
+|------|---------|
+| 目錄結構 | 新增的 model / route 檔案 |
+| 已完成功能 | 將新功能從「待開發」移至「已完成」，補上路由列表與設計重點 |
+| 待開發功能 | 移除已完成項目 |
+| 開發規範 | 若此功能引入新規範或 helper，補上說明 |
+
+更新後以獨立 commit 推上去（可直接 push main，不需要等 deploy）：
+
+```bash
+git add backend/CLAUDE.md
+git commit -m "docs: update CLAUDE.md after {feature} completion"
+git push origin main
+```
 
 ---
 
