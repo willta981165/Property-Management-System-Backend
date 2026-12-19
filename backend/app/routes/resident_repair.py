@@ -13,6 +13,7 @@ from ..models.repair_category import RepairCategory
 from ..models.repair_ticket import RepairTicket, RepairStatus
 from ..models.resident import Resident
 from ..utils.logger import app_logger
+from ..utils.notify import push_admin_notification
 
 resident_repair_bp = Blueprint('resident_repair', __name__)
 
@@ -188,6 +189,12 @@ def create_repair():
         appointment_slot=appointment_slot_val,
     )
     db.session.add(ticket)
+    db.session.flush()
+    push_admin_notification(
+        org_id, 'repair_submitted', '新報修單',
+        f'住戶 {resident.unit_code} 提交了一筆報修：{ticket.title}',
+        'repair_ticket', ticket.id,
+    )
     db.session.commit()
 
     app_logger.info(

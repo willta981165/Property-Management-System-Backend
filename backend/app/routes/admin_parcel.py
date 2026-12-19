@@ -351,6 +351,18 @@ def update_parcel_status(parcel_id):
         parcel.abnormal_reason = reason
 
     parcel.status = ParcelStatus(new_status_str)
+    if new_status_str == 'returned':
+        push_notification(
+            g.org_id, parcel.resident_id, 'parcel_returned', '包裹已退回',
+            f'您的包裹（{parcel.parcel_code}）因逾期未領已退回原寄件人',
+            'parcel', parcel.id,
+        )
+    else:
+        push_notification(
+            g.org_id, parcel.resident_id, 'parcel_abnormal', '包裹異常',
+            f'您的包裹（{parcel.parcel_code}）標記為異常：{parcel.abnormal_reason}',
+            'parcel', parcel.id,
+        )
     db.session.commit()
 
     app_logger.info(

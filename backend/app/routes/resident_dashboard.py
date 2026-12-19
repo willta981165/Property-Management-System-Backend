@@ -11,6 +11,8 @@ from ..models.notification import Notification
 from ..models.parcel import Parcel, ParcelStatus
 from ..models.repair_ticket import RepairTicket, RepairStatus
 from ..models.resident import Resident
+from ..models.visitor import Visitor, VisitorStatus
+from ..models.visitor_parking import VisitorParking, VisitorParkingStatus
 
 resident_dashboard_bp = Blueprint('resident_dashboard', __name__)
 
@@ -98,10 +100,25 @@ def dashboard_summary():
         is_read=False,
     ).count()
 
+    visitor_pending = Visitor.query.filter_by(
+        resident_id=resident.id,
+        organization_id=org_id,
+        status=VisitorStatus.notified,
+    ).count()
+
+    parking_upcoming = VisitorParking.query.filter(
+        VisitorParking.resident_id == resident.id,
+        VisitorParking.organization_id == org_id,
+        VisitorParking.status == VisitorParkingStatus.submitted,
+        VisitorParking.reserved_date >= date.today(),
+    ).count()
+
     return jsonify({
         'parcel_pending': parcel_pending,
         'announcement_unread': announcement_unread,
         'repair_active': repair_active,
         'booking_upcoming': booking_upcoming,
         'notification_unread': notification_unread,
+        'visitor_pending': visitor_pending,
+        'parking_upcoming': parking_upcoming,
     }), 200
