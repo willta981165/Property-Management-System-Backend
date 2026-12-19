@@ -180,6 +180,7 @@ def create_app(env=None):
     from .routes.resident_dashboard import resident_dashboard_bp
     from .routes.resident_notification import resident_notification_bp
     from .routes.admin_dashboard import admin_dashboard_bp
+    from .routes.admin_notifications import admin_notifications_bp
     from .routes.admin_visitor import admin_visitor_bp
     from .routes.resident_visitor import resident_visitor_bp
     from .routes.admin_visitor_parking import admin_visitor_parking_bp
@@ -203,6 +204,7 @@ def create_app(env=None):
     app.register_blueprint(resident_dashboard_bp,          url_prefix='/api/resident/dashboard')
     app.register_blueprint(resident_notification_bp,       url_prefix='/api/resident/notifications')
     app.register_blueprint(admin_dashboard_bp,             url_prefix='/api/admin/dashboard')
+    app.register_blueprint(admin_notifications_bp,         url_prefix='/api/admin/notifications')
     app.register_blueprint(admin_visitor_bp,               url_prefix='/api/admin/visitors')
     app.register_blueprint(resident_visitor_bp,            url_prefix='/api/resident/visitors')
     app.register_blueprint(admin_visitor_parking_bp,       url_prefix='/api/admin/visitor-parking')

@@ -154,6 +154,12 @@ backend/
 
 ## 待開發功能
 
+### 🔲 管理員角標與通知系統（Admin Dashboard + Notification）
+- **Spec：** `specs/admin_dashboard.md`、`specs/admin_notification.md`
+- 預計新增：`app/models/admin_notification.py`、`app/routes/admin_dashboard.py`、`app/routes/admin_notifications.py`
+- `push_admin_notification()` helper 寫入 `app/utils/notification.py`
+- 觸發點：`resident_repair.py`（提交報修）、`resident_visitor.py`（住戶回應訪客）、`resident_visitor_parking.py`（新增停車預約）
+
 ### 🔲 公告系統（Announcement / 布告欄）
 - **Spec：** 開發前由 Planner Agent 讀 UIUX 圖後產出 `docs/announcement-spec.md`
 - 功能範圍：管理員發布 / 編輯 / 刪除公告，住戶查閱公告列表與詳情
