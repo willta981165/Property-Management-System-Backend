@@ -11,6 +11,12 @@
 - 支援 `status` 篩選（registered/notified/approved/denied/inside/departed）
 - 只返回 registered_at 為今天（UTC）的記錄
 
+## Requirement: 管理員取得歷史訪客記錄
+`GET /api/admin/visitors/history`（需 admin JWT）
+- 返回 registered_at 早於今天（UTC）的記錄，依時間倒序
+- 支援 `status` 篩選（registered/notified/approved/denied/inside/departed）
+- 回傳全部，不分頁
+
 ## Requirement: 管理員取得訪客詳情
 `GET /api/admin/visitors/<id>`（需 admin JWT）
 - 返回完整訪客資料 + status_timeline

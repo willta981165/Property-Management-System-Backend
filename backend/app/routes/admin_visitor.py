@@ -61,6 +61,51 @@ def list_today_visitors():
     return jsonify({'visitors': [v.to_dict() for v in visitors]}), 200
 
 
+@admin_visitor_bp.route('/history', methods=['GET'])
+@admin_required
+def list_history_visitors():
+    """
+    取得歷史訪客列表（管理員）
+    ---
+    tags:
+      - Admin - Visitor
+    security:
+      - Bearer: []
+    parameters:
+      - in: query
+        name: status
+        type: string
+        description: 篩選狀態（registered/notified/approved/denied/inside/departed）
+    responses:
+      200:
+        description: 今天以前的訪客記錄，依 registered_at 倒序，回傳全部
+        schema:
+          type: object
+          properties:
+            visitors:
+              type: array
+              items:
+                type: object
+      400:
+        description: 無效的狀態值
+    """
+    start, _ = _today_range()
+    query = Visitor.query.filter(
+        Visitor.organization_id == g.org_id,
+        Visitor.registered_at < start,
+    )
+
+    status_filter = request.args.get('status')
+    if status_filter:
+        try:
+            query = query.filter(Visitor.status == VisitorStatus(status_filter))
+        except ValueError:
+            return jsonify({'error': f'無效的狀態值：{status_filter}'}), 400
+
+    visitors = query.order_by(Visitor.registered_at.desc()).all()
+    return jsonify({'visitors': [v.to_dict() for v in visitors]}), 200
+
+
 @admin_visitor_bp.route('', methods=['POST'])
 @admin_required
 def register_visitor():
