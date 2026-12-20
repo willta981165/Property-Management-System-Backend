@@ -136,6 +136,7 @@ backend/
 - **檔案：** `app/models/visitor.py`, `app/routes/admin_visitor.py`, `app/routes/resident_visitor.py`
 - **管理員路由（prefix: `/admin/visitors`）：**
   - GET `/today` — 今日訪客列表（支援 status 篩選）
+  - GET `/history` — 今天以前的歷史訪客列表（支援 status 篩選，回傳全部）
   - POST `/` — 登記新訪客（觸發推播通知住戶）
   - GET `/<id>` — 訪客詳情 + Status Timeline
   - PUT `/<id>/allow-in` — 允許進入（approved → inside）
