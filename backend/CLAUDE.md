@@ -153,13 +153,21 @@ backend/
 ### ✅ 訪客停車管理（Visitor Parking）
 - **Spec：** `specs/visitor_parking.md`
 - **檔案：** `app/models/visitor_parking.py`, `app/routes/admin_visitor_parking.py`, `app/routes/resident_visitor_parking.py`
-- **住戶路由（prefix: `/resident/visitor-parking`）：**
+- **管理員路由（prefix: `/api/admin/visitor-parking`）：**
+  - GET `/today` — 今日停車預約列表（支援 status 篩選）
+  - GET `/upcoming` — 即將到來的預約（reserved_date >= 今天，支援 status 篩選）
+  - GET `/history` — 歷史預約（reserved_date < 今天，支援 status 篩選）
+  - GET `/<pk>` — 詳情（含 status_timeline）
+  - PUT `/<pk>/mark-arrived` — 標記已報到（submitted → arrived），觸發 `push_notification(visitor_parking_arrived)` 給住戶
+  - PUT `/<pk>/no-show` — 標記未到場（submitted → no_show）
+  - PUT `/<pk>/departed` — 標記已離場（arrived → departed）
+- **住戶路由（prefix: `/api/resident/visitor-parking`）：**
   - POST `/` — 新增預約，觸發 `push_admin_notification(visitor_parking_new)`
   - GET `/upcoming` — 即將到來的預約（reserved_date >= 今天）
   - GET `/history` — 歷史預約
   - GET `/<pk>` — 詳情
   - PUT `/<pk>/cancel` — 取消（僅限 submitted 狀態）
-- **狀態：** `submitted` → `confirmed` / `rejected` / `cancelled`
+- **狀態機：** `submitted` → `arrived` → `departed` / `no_show` / `cancelled`
 
 ### ✅ 公告系統（Announcement）
 - **Spec：** `specs/announcement.md`
