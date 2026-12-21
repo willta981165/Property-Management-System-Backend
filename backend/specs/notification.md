@@ -24,6 +24,12 @@
 }
 ```
 
+## Requirement: 單筆標為已讀
+`PATCH /api/resident/notifications/<id>/read`（需 resident JWT）
+- 成功 → 200，該筆通知 is_read 改為 true
+- 通知不屬於該住戶 → 404
+- 非住戶 token → 403
+
 ## Requirement: 全部標為已讀（鈴鐺歸零）
 `PATCH /api/resident/notifications/read-all`（需 resident JWT）
 - 成功 → 200，所有 is_read=false 的通知改為 true
