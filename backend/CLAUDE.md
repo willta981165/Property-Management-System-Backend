@@ -172,6 +172,7 @@ backend/
 - **檔案：** `app/models/notification.py`, `app/routes/resident_notification.py`, `app/utils/notify.py`
 - **住戶路由（prefix: `/resident/notifications`）：**
   - GET `/` — 通知列表（unread_count + 50筆）
+  - PATCH `/<id>/read` — 單筆標為已讀
   - PATCH `/read-all` — 全部標為已讀
 - Helper：`push_notification(org_id, resident_id, type, title, body, related_type, related_id)`
 
@@ -192,6 +193,7 @@ backend/
 - **檔案：** `app/models/admin_notification.py`, `app/routes/admin_notifications.py`, `app/utils/notify.py`
 - **管理員路由（prefix: `/api/admin/notifications`）：**
   - GET `/` — unread_count + 最新 50 筆通知
+  - PATCH `/<id>/read` — 單筆標為已讀
   - PATCH `/read-all` — 全部標為已讀（鈴鐺歸零）
 - Helper：`push_admin_notification(org_id, type, title, body, related_type, related_id)`
 - 觸發點：`repair_submitted`、`visitor_responded`、`visitor_parking_new`
