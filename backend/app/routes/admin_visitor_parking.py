@@ -255,7 +255,35 @@ def mark_departed(pk):
 @admin_visitor_parking_bp.get('/upcoming')
 @jwt_required()
 def upcoming_list():
-    """管理員：即將到來的停車預約（reserved_date >= 今天），依日期+時間升冪"""
+    """
+    管理員：即將到來的停車預約列表
+    ---
+    tags:
+      - Admin Visitor Parking
+    security:
+      - Bearer: []
+    parameters:
+      - name: status
+        in: query
+        type: string
+        enum: [submitted, arrived, departed, no_show, cancelled]
+        description: 狀態過濾，不傳則回傳全部未來預約
+    responses:
+      200:
+        description: reserved_date >= 今天的預約列表，依日期+時間升冪
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/VisitorParking'
+      400:
+        description: 無效的狀態值
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      403:
+        description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
     err, claims = _admin_required()
     if err:
         return err
@@ -278,7 +306,35 @@ def upcoming_list():
 @admin_visitor_parking_bp.get('/history')
 @jwt_required()
 def history_list():
-    """管理員：歷史停車預約（reserved_date < 今天），依日期降冪"""
+    """
+    管理員：歷史停車預約列表
+    ---
+    tags:
+      - Admin Visitor Parking
+    security:
+      - Bearer: []
+    parameters:
+      - name: status
+        in: query
+        type: string
+        enum: [submitted, arrived, departed, no_show, cancelled]
+        description: 狀態過濾，不傳則回傳全部歷史預約
+    responses:
+      200:
+        description: reserved_date < 今天的預約列表，依日期降冪
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/VisitorParking'
+      400:
+        description: 無效的狀態值
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      403:
+        description: 權限不足
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
     err, claims = _admin_required()
     if err:
         return err
