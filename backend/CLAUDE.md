@@ -117,6 +117,7 @@ backend/
 ### ✅ QR Code 系統（QR Check-in/Departure）
 - **檔案：** `app/models/qr_action_token.py`, `app/routes/resident_qr.py`, `app/routes/admin_qr.py`
 - Token TTL：45 秒；驗證後確認 TTL：180 秒
+- **時區注意：** `slot.start_time` / `slot.end_time` 以台灣本地時間存入（naive time），時間窗口比對須用 `TAIWAN_TZ = timezone(timedelta(hours=8))`，禁止用 `replace(tzinfo=timezone.utc)` 處理本地時間欄位
 
 ### ✅ 報修系統（Repair Ticket）
 - **檔案：** `app/models/repair_ticket.py`, `app/routes/resident_repair.py`, `app/routes/admin_repair.py`
