@@ -6,7 +6,9 @@
 #    Raw token returned to client, never stored. Log: resident_id, booking_id, org_id.
 # 4. User spec: "資料庫只存 token hash，不存明文... token 建議有效 30～60 秒"
 import uuid
-from datetime import date, datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta
+
+TAIWAN_TZ = timezone(timedelta(hours=8))
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 from ..extensions import db
@@ -85,16 +87,17 @@ def get_checkin_token(booking_id):
     if booking.status != BookingStatus.confirmed:
         return _qr_err('BOOKING_CANCELLED', '此預約狀態無法報到', 409)
 
-    if booking.booking_date != date.today():
+    taiwan_now = datetime.now(TAIWAN_TZ)
+    if booking.booking_date != taiwan_now.date():
         return _qr_err('CHECKIN_NOT_OPEN', '僅可在預約當天取得報到 QR', 422)
 
     now = datetime.now(timezone.utc)
     slot = booking.slot
-    slot_start = datetime.combine(booking.booking_date, slot.start_time).replace(tzinfo=timezone.utc)
-    slot_end = datetime.combine(booking.booking_date, slot.end_time).replace(tzinfo=timezone.utc)
+    slot_start = datetime.combine(booking.booking_date, slot.start_time).replace(tzinfo=TAIWAN_TZ)
+    slot_end = datetime.combine(booking.booking_date, slot.end_time).replace(tzinfo=TAIWAN_TZ)
     open_from = slot_start - timedelta(minutes=CHECKIN_OPEN_BEFORE_MINUTES)
 
-    if now < open_from or now > slot_end:
+    if taiwan_now < open_from or taiwan_now > slot_end:
         return _qr_err(
             'CHECKIN_NOT_OPEN',
             f'報到時間為 {slot.start_time.strftime("%H:%M")} 前 {CHECKIN_OPEN_BEFORE_MINUTES} 分鐘至 {slot.end_time.strftime("%H:%M")}',
