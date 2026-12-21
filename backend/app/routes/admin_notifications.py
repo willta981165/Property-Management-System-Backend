@@ -69,6 +69,46 @@ def list_notifications():
     }), 200
 
 
+@admin_notifications_bp.route('/<int:notification_id>/read', methods=['PATCH'])
+@admin_required
+def mark_one_read(notification_id):
+    """
+    單筆通知標為已讀（管理員）
+    ---
+    tags:
+      - Admin - Notifications
+    security:
+      - Bearer: []
+    parameters:
+      - in: path
+        name: notification_id
+        type: integer
+        required: true
+    responses:
+      200:
+        description: 已標為已讀
+        schema:
+          type: object
+          properties:
+            message:
+              type: string
+      403:
+        description: 非管理員 token
+      404:
+        description: 找不到該通知
+    """
+    notification = AdminNotification.query.filter_by(
+        id=notification_id,
+        organization_id=g.org_id,
+    ).first()
+    if not notification:
+        return jsonify({'error': '找不到該通知'}), 404
+
+    notification.is_read = True
+    db.session.commit()
+    return jsonify({'message': '已標為已讀'}), 200
+
+
 @admin_notifications_bp.route('/read-all', methods=['PATCH'])
 @admin_required
 def mark_all_read():

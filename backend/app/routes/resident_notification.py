@@ -50,6 +50,51 @@ def list_notifications():
     }), 200
 
 
+@resident_notification_bp.route('/<int:notification_id>/read', methods=['PATCH'])
+@jwt_required()
+def mark_one_read(notification_id):
+    """
+    單筆通知標為已讀（住戶）
+    ---
+    tags:
+      - Resident - Notification
+    security:
+      - Bearer: []
+    parameters:
+      - in: path
+        name: notification_id
+        type: integer
+        required: true
+    responses:
+      200:
+        description: 已標為已讀
+        schema:
+          type: object
+          properties:
+            message:
+              type: string
+      403:
+        description: 僅住戶可使用
+      404:
+        description: 找不到該通知
+    """
+    resident, org_id = _get_resident()
+    if not resident:
+        return jsonify({'error': '僅住戶可使用此功能'}), 403
+
+    notification = Notification.query.filter_by(
+        id=notification_id,
+        resident_id=resident.id,
+        org_id=org_id,
+    ).first()
+    if not notification:
+        return jsonify({'error': '找不到該通知'}), 404
+
+    notification.is_read = True
+    db.session.commit()
+    return jsonify({'message': '已標為已讀'}), 200
+
+
 @resident_notification_bp.route('/read-all', methods=['PATCH'])
 @jwt_required()
 def mark_all_read():
