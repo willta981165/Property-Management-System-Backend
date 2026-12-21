@@ -250,3 +250,49 @@ def mark_departed(pk):
     record.departed_at = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(record.to_dict(include_timeline=True)), 200
+
+
+@admin_visitor_parking_bp.get('/upcoming')
+@jwt_required()
+def upcoming_list():
+    """管理員：即將到來的停車預約（reserved_date >= 今天），依日期+時間升冪"""
+    err, claims = _admin_required()
+    if err:
+        return err
+    org_id = claims.get('org_id')
+    today = date.today()
+    q = VisitorParking.query.filter(
+        VisitorParking.organization_id == org_id,
+        VisitorParking.reserved_date >= today,
+    )
+    status_filter = request.args.get('status')
+    if status_filter:
+        try:
+            q = q.filter_by(status=VisitorParkingStatus(status_filter))
+        except ValueError:
+            return jsonify({'error': '無效的狀態值'}), 400
+    records = q.order_by(VisitorParking.reserved_date, VisitorParking.start_time).all()
+    return jsonify([r.to_dict() for r in records]), 200
+
+
+@admin_visitor_parking_bp.get('/history')
+@jwt_required()
+def history_list():
+    """管理員：歷史停車預約（reserved_date < 今天），依日期降冪"""
+    err, claims = _admin_required()
+    if err:
+        return err
+    org_id = claims.get('org_id')
+    today = date.today()
+    q = VisitorParking.query.filter(
+        VisitorParking.organization_id == org_id,
+        VisitorParking.reserved_date < today,
+    )
+    status_filter = request.args.get('status')
+    if status_filter:
+        try:
+            q = q.filter_by(status=VisitorParkingStatus(status_filter))
+        except ValueError:
+            return jsonify({'error': '無效的狀態值'}), 400
+    records = q.order_by(VisitorParking.reserved_date.desc(), VisitorParking.start_time).all()
+    return jsonify([r.to_dict() for r in records]), 200
